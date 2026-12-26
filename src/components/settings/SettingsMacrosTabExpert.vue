@@ -1,6 +1,6 @@
 <template>
     <div>
-        <template v-if="!boolFormEdit">
+        <template v-if="!boolFormEdit || !editGroup">
             <v-card-text>
                 <h3 class="text-h5 mb-3">{{ $t('Settings.MacrosTab.Macrogroups') }}</h3>
                 <template v-if="groups.length">
@@ -9,8 +9,8 @@
                         <settings-row
                             :title="group.name !== '' ? group.name : '<' + $t('Settings.MacrosTab.UnknownGroup') + '>'"
                             :sub-title="
-                                $tc('Settings.MacrosTab.CountMacros', 'macros' in group ? group.macros.length : 0, {
-                                    count: 'macros' in group ? group.macros.length : 0,
+                                $tc('Settings.MacrosTab.CountMacros', group.macros?.length ?? 0, {
+                                    count: group.macros?.length ?? 0,
                                 })
                             "
                             :dynamic-slot-width="true">
@@ -41,7 +41,7 @@
                 <v-btn text color="primary" @click="addGroup">{{ $t('Settings.MacrosTab.AddGroup') }}</v-btn>
             </v-card-actions>
         </template>
-        <template v-else-if="boolFormEdit">
+        <template v-else>
             <v-card-text>
                 <h3 class="text-h5 mb-3">{{ $t('Settings.MacrosTab.EditGroup') }}</h3>
                 <settings-row :title="$t('Settings.MacrosTab.Name')">
@@ -308,7 +308,7 @@
 
 <script lang="ts">
 import { Component, Mixins, Watch } from 'vue-property-decorator'
-import BaseMixin from '../mixins/base'
+import BaseMixin from '@/components/mixins/base'
 import ThemeMixin from '@/components/mixins/theme'
 import draggable from 'vuedraggable'
 import SettingsRow from '@/components/settings/SettingsRow.vue'
@@ -346,14 +346,16 @@ export default class SettingsMacrosTabExpert extends Mixins(BaseMixin, ThemeMixi
     mdiPalette = mdiPalette
     mdiMagnify = mdiMagnify
 
-    private rules = {
-        required: (value: string) => value !== '' || 'required',
-        groupUnique: (value: string) => !this.existsGroupName(value) || 'Name already exists',
-    }
-
     private boolFormEdit = false
     private editGroupId: string | null = ''
     private searchMacros: string | null = null
+
+    get rules() {
+        return {
+            required: (value: string) => value !== '' || this.$t('Files.InvalidNameEmpty'),
+            groupUnique: (value: string) => !this.existsGroupName(value) || this.$t('Files.InvalidNameAlreadyExists'),
+        }
+    }
 
     get groupColors() {
         return [
@@ -397,17 +399,20 @@ export default class SettingsMacrosTabExpert extends Mixins(BaseMixin, ThemeMixi
         return colors
     }
 
-    get allMacros() {
-        const search = (this.searchMacros ?? '').toLowerCase()
-        const macros = this.$store.getters['printer/macros'] ?? []
+    get allMacros(): PrinterStateMacro[] {
+        return this.$store.getters['printer/macros'] ?? []
+    }
 
-        return macros.filter((macro: PrinterStateMacro) => {
+    get filteredMacros() {
+        const search = (this.searchMacros ?? '').toLowerCase()
+
+        return this.allMacros.filter((macro: PrinterStateMacro) => {
             return macro.name.toLowerCase().includes(search) || macro.description?.toLowerCase().includes(search)
         })
     }
 
     get availableMacros() {
-        return this.allMacros.filter((m: GuiMacrosStateMacrogroupMacro) => !this.editGroupUsedMacros.includes(m.name))
+        return this.filteredMacros.filter((m: PrinterStateMacro) => !this.editGroupUsedMacros.includes(m.name))
     }
 
     get groups() {
@@ -422,6 +427,11 @@ export default class SettingsMacrosTabExpert extends Mixins(BaseMixin, ThemeMixi
         if (this.editGroupId === null) return null
 
         return this.$store.state.gui.macros.macrogroups[this.editGroupId] ?? null
+    }
+
+    /** The form is only visible, if the edited group still exists */
+    get isEditing(): boolean {
+        return this.boolFormEdit && this.editGroup !== null
     }
 
     get editGroupMacros() {
@@ -566,8 +576,8 @@ export default class SettingsMacrosTabExpert extends Mixins(BaseMixin, ThemeMixi
         this.updateMacrogroupOption('showInPrinting', newVal)
     }
 
-    @Watch('boolFormEdit')
-    updatedBoolFormEdit(newVal: boolean) {
+    @Watch('isEditing')
+    isEditingChanged(newVal: boolean) {
         this.updateShowGeneral(!newVal)
     }
 
