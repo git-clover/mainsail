@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url'
+import { includeIgnoreFile } from 'eslint/config'
 import eslint from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
 import eslintConfigPrettier from 'eslint-config-prettier'
 import pluginJsonc from 'eslint-plugin-jsonc'
+import pluginPlaywright from 'eslint-plugin-playwright'
 import globals from 'globals'
 import mainsail from './eslint-rules/index.mjs'
 
@@ -19,14 +22,10 @@ const BARE_STRINGS = [
 ]
 
 export default defineConfigWithVueTs(
+    includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
     {
         ignores: [
-            'dist/',
-            'dev-dist/',
-            'i18n-extract/',
-            'components.d.ts',
             'src/types/vuex/',
-            'cypress/',
             'src/plugins/codemirror/lezer/*.parser.ts',
             'src/plugins/codemirror/lezer/*.terms.ts',
         ],
@@ -107,8 +106,16 @@ export default defineConfigWithVueTs(
         plugins: { mainsail },
         rules: {
             'mainsail/class-component': 'error',
+            'mainsail/cleanup-side-effects': 'error',
             'mainsail/mdi-js-icons': 'error',
+            'mainsail/prop-options': 'error',
+            'mainsail/ref-declaration': 'error',
         },
+    },
+
+    {
+        ...pluginPlaywright.configs['flat/recommended'],
+        files: ['e2e/**/*.ts'],
     },
 
     ...pluginJsonc.configs['flat/base'],
